@@ -1,26 +1,47 @@
-import { Address, getContract } from 'viem'
+import {
+  Address,
+  BaseError,
+  ContractFunctionRevertedError,
+  createPublicClient,
+  custom,
+} from 'viem'
+import { mainnet } from 'viem/chains'
 import { normalize } from 'viem/ens'
 
-import { REVERSE_RECORDS_ADDRESS } from '../constants'
-import { reverseRecordsAbi } from '../constants/abi/reverseRecords'
 import { SplitsPublicClient } from '../types'
 
 const fetchEnsNames = async (
   publicClient: SplitsPublicClient,
   addresses: Address[],
-): Promise<string[]> => {
+): Promise<(string | null)[]> => {
   // Do nothing if not on mainnet
   const providerNetwork = await publicClient.getChainId()
   if (providerNetwork !== 1) return Array(addresses.length).fill(undefined)
 
-  const reverseRecords = getContract({
-    address: REVERSE_RECORDS_ADDRESS,
-    abi: reverseRecordsAbi,
-    client: publicClient,
+  // Names are looked up one address at a time, so batch the calls to avoid
+  // sending a separate request for every recipient
+  const ensClient = createPublicClient({
+    batch: { multicall: { batchSize: 2 ** 14 } },
+    ccipRead: publicClient.ccipRead,
+    chain: mainnet,
+    transport: custom(publicClient, { retryCount: 0 }),
   })
 
-  const allNames = await reverseRecords.read.getNames([addresses])
-  return allNames.slice()
+  return Promise.all(
+    addresses.map(async (address) => {
+      try {
+        return await ensClient.getEnsName({ address })
+      } catch (e) {
+        // The lookup reverts for malformed names, ignore those so that the other names still load
+        if (
+          e instanceof BaseError &&
+          e.walk((err) => err instanceof ContractFunctionRevertedError)
+        )
+          return null
+        throw e
+      }
+    }),
+  )
 }
 
 export const addEnsNames = async (
