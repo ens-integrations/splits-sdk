@@ -1,26 +1,27 @@
-import { Address, getContract } from 'viem'
+import { Address } from 'viem'
+import { mainnet } from 'viem/chains'
 import { normalize } from 'viem/ens'
 
-import { REVERSE_RECORDS_ADDRESS } from '../constants'
-import { reverseRecordsAbi } from '../constants/abi/reverseRecords'
 import { SplitsPublicClient } from '../types'
 
 const fetchEnsNames = async (
   publicClient: SplitsPublicClient,
   addresses: Address[],
-): Promise<string[]> => {
+): Promise<(string | null)[]> => {
   // Do nothing if not on mainnet
   const providerNetwork = await publicClient.getChainId()
-  if (providerNetwork !== 1) return Array(addresses.length).fill(undefined)
+  if (providerNetwork !== 1) return Array(addresses.length).fill(null)
 
-  const reverseRecords = getContract({
-    address: REVERSE_RECORDS_ADDRESS,
-    abi: reverseRecordsAbi,
-    client: publicClient,
-  })
-
-  const allNames = await reverseRecords.read.getNames([addresses])
-  return allNames.slice()
+  return Promise.all(
+    addresses.map((address) =>
+      publicClient.getEnsName({
+        address,
+        // Set explicitly so that clients without a configured chain work too
+        universalResolverAddress:
+          mainnet.contracts.ensUniversalResolver.address,
+      }),
+    ),
+  )
 }
 
 export const addEnsNames = async (

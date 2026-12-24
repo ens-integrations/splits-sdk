@@ -60,7 +60,7 @@
   },
   "homepage": "https://github.com/0xSplits/protocol",
   "peerDependencies": {
-    "viem": "^2.0.0"
+    "viem": "^2.35.0"
   },
   "peerDependenciesMeta": {
     "viem": {

@@ -52,8 +52,8 @@ export type DataClientConfig = {
   }
   apiConfig: ApiConfig
   includeEnsNames?: boolean
-  // ensPublicClient can be used to fetch ens names when publicClient is not on mainnet (reverseRecords
-  // only works on mainnet).
+  // ensPublicClient can be used to fetch ens names when publicClient is not on mainnet (ens
+  // resolution always starts on mainnet).
   ensPublicClient?: SplitsPublicClient
 }
 
@@ -67,8 +67,8 @@ export type SplitsClientConfig = {
   walletClient?: WalletClient
   apiConfig?: ApiConfig
   includeEnsNames?: boolean
-  // ensPublicClient can be used to fetch ens names when publicClient is not on mainnet (reverseRecords
-  // only works on mainnet).
+  // ensPublicClient can be used to fetch ens names when publicClient is not on mainnet (ens
+  // resolution always starts on mainnet).
   ensPublicClient?: SplitsPublicClient
 }
 
