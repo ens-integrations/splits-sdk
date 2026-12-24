@@ -1,4 +1,10 @@
-import { Address } from 'viem'
+import {
+  Address,
+  BaseError,
+  ContractFunctionRevertedError,
+  createPublicClient,
+  custom,
+} from 'viem'
 import { mainnet } from 'viem/chains'
 import { normalize } from 'viem/ens'
 
@@ -10,17 +16,31 @@ const fetchEnsNames = async (
 ): Promise<(string | null)[]> => {
   // Do nothing if not on mainnet
   const providerNetwork = await publicClient.getChainId()
-  if (providerNetwork !== 1) return Array(addresses.length).fill(null)
+  if (providerNetwork !== 1) return Array(addresses.length).fill(undefined)
+
+  // Names are looked up one address at a time, so batch the calls to avoid
+  // sending a separate request for every recipient
+  const ensClient = createPublicClient({
+    batch: { multicall: { batchSize: 2 ** 14 } },
+    ccipRead: publicClient.ccipRead,
+    chain: mainnet,
+    transport: custom(publicClient, { retryCount: 0 }),
+  })
 
   return Promise.all(
-    addresses.map((address) =>
-      publicClient.getEnsName({
-        address,
-        // Set explicitly so that clients without a configured chain work too
-        universalResolverAddress:
-          mainnet.contracts.ensUniversalResolver.address,
-      }),
-    ),
+    addresses.map(async (address) => {
+      try {
+        return await ensClient.getEnsName({ address })
+      } catch (e) {
+        // The lookup reverts for malformed names, ignore those so that the other names still load
+        if (
+          e instanceof BaseError &&
+          e.walk((err) => err instanceof ContractFunctionRevertedError)
+        )
+          return null
+        throw e
+      }
+    }),
   )
 }
 
